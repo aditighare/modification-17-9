@@ -1,0 +1,132 @@
+{% extends "admin/change_list.html" %}
+{% load admin_urls %}
+
+{% block extrahead %}
+{{ block.super }}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const actionSelect = document.querySelector('select[name="action"]');
+    const goButton = document.querySelector('button[name="index"]');
+    
+    if (actionSelect && goButton) {
+        // Store original go button click handler
+        const originalGoHandler = goButton.onclick;
+        
+        goButton.addEventListener('click', function(e) {
+            const selectedAction = actionSelect.value;
+            
+            // Actions that need automatic checkbox selection
+            const autoSelectActions = [
+                'delete_sessions_older_than_1_day',
+                'delete_sessions_older_than_2_days', 
+                'delete_sessions_older_than_1_week',
+                'delete_expired_sessions',
+                'delete_inactive_sessions'
+            ];
+            
+            if (autoSelectActions.includes(selectedAction)) {
+                e.preventDefault();
+                
+                // Get all checkboxes
+                const checkboxes = document.querySelectorAll('input[name="_selected_action"]');
+                let selectedCount = 0;
+                
+                checkboxes.forEach(function(checkbox) {
+                    const row = checkbox.closest('tr');
+                    let shouldSelect = false;
+                    
+                    if (selectedAction === 'delete_sessions_older_than_1_day') {
+                        const ageCell = row.querySelector('td.field-days_old');
+                        if (ageCell) {
+                            const ageText = ageCell.textContent.trim();
+                            const days = parseInt(ageText);
+                            if (days >= 1) shouldSelect = true;
+                        }
+                    }
+                    else if (selectedAction === 'delete_sessions_older_than_2_days') {
+                        const ageCell = row.querySelector('td.field-days_old');
+                        if (ageCell) {
+                            const ageText = ageCell.textContent.trim();
+                            const days = parseInt(ageText);
+                            if (days >= 2) shouldSelect = true;
+                        }
+                    }
+                    else if (selectedAction === 'delete_sessions_older_than_1_week') {
+                        const ageCell = row.querySelector('td.field-days_old');
+                        if (ageCell) {
+                            const ageText = ageCell.textContent.trim();
+                            const days = parseInt(ageText);
+                            if (days >= 7) shouldSelect = true;
+                        }
+                    }
+                    else if (selectedAction === 'delete_expired_sessions') {
+                        const expiryCell = row.querySelector('td.field-expires_at');
+                        if (expiryCell) {
+                            const expiryText = expiryCell.textContent.trim();
+                            const expiryDate = new Date(expiryText);
+                            const now = new Date();
+                            if (expiryDate < now) shouldSelect = true;
+                        }
+                    }
+                    else if (selectedAction === 'delete_inactive_sessions') {
+                        const messageCell = row.querySelector('td.field-message_count');
+                        if (messageCell) {
+                            const messageCount = parseInt(messageCell.textContent.trim());
+                            if (messageCount === 0) shouldSelect = true;
+                        }
+                    }
+                    
+                    if (shouldSelect) {
+                        checkbox.checked = true;
+                        selectedCount++;
+                    }
+                });
+                
+                // Update the select all checkbox if needed
+                const selectAllCheckbox = document.querySelector('#action-toggle');
+                if (selectAllCheckbox && selectedCount > 0) {
+                    selectAllCheckbox.checked = selectedCount === checkboxes.length;
+                }
+                
+                // Show confirmation message
+                const actionText = actionSelect.options[actionSelect.selectedIndex].text;
+                if (selectedCount > 0) {
+                    if (confirm(`${selectedCount} sessions will be selected for: ${actionText}\n\nContinue?`)) {
+                        // Proceed with the action
+                        if (originalGoHandler) {
+                            originalGoHandler.call(goButton, e);
+                        } else {
+                            goButton.form.submit();
+                        }
+                    } else {
+                        // Uncheck all selected checkboxes
+                        checkboxes.forEach(cb => cb.checked = false);
+                        if (selectAllCheckbox) selectAllCheckbox.checked = false;
+                    }
+                } else {
+                    alert(`No sessions found matching criteria: ${actionText}`);
+                }
+            } else {
+                // For other actions, proceed normally
+                if (originalGoHandler) {
+                    originalGoHandler.call(goButton, e);
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
+
+{% block object-tools-items %}
+    <li>
+        <a href="{% url 'admin:chatbot_chatsession_analytics' %}" class="addlink">
+            📊 View Analytics
+        </a>
+    </li>
+    {{ block.super }}
+{% endblock %}
+
+{% block result_list %}
+{{ block.super }}
+{% endblock %} 
